@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Солитер</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 28px;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .timer {
+            font-size: 18px;
+            font-weight: bold;
+            color: #495057;
+        }
+
+        .moves {
+            font-size: 16px;
+            color: #6c757d;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 20px;
+            background: #e9ecef;
+            border-radius: 15px;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            border-radius: 12px;
+            background: #dee2e6;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+        }
+
+        .cell.has-peg {
+            background: #667eea;
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+        }
+
+        .cell.has-peg:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 12px rgba(102, 126, 234, 0.5);
+        }
+
+        .cell.selected {
+            background: #ffd700;
+            box-shadow: 0 6px 16px rgba(255, 215, 0, 0.6);
+            transform: scale(1.1);
+        }
+
+        .cell.valid-move {
+            background: #90ee90;
+            animation: pulse 1s infinite;
+            cursor: pointer;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 4px 8px rgba(144, 238, 144, 0.4);
+            }
+            50% {
+                transform: scale(1.05);
+                box-shadow: 0 6px 12px rgba(144, 238, 144, 0.6);
+            }
+        }
+
+        .peg {
+            width: 70%;
+            height: 70%;
+            background: white;
+            border-radius: 50%;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-restart {
+            width: 100%;
+            padding: 15px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-restart:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn-restart:active {
+            transform: translateY(0);
+        }
+
+        .message {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #d4edda;
+            color: #155724;
+            border-radius: 10px;
+            font-weight: bold;
+            display: none;
+            animation: slideDown 0.5s ease;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .rules {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #495057;
+            line-height: 1.6;
+        }
+
+        .rules h3 {
+            margin-bottom: 10px;
+            color: #667eea;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            .board {
+                gap: 8px;
+                padding: 15px;
+            }
+
+            .info-panel {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+
+        @keyframes removePeg {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.3);
+            }
+            100% {
+                transform: scale(0);
+                opacity: 0;
+            }
+        }
+
+        .cell.removing {
+            animation: removePeg 0.4s ease-out;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🎯Солитер</h1>
+
+    <div class="info-panel">
+        <div class="timer">⏱️ Время: <span id="time">00:00</span></div>
+        <div class="moves">Ходов: <span id="moves">0</span></div>
+    </div>
+
+    <div class="message" id="message"></div>
+
+    <div class="board" id="board"></div>
+
+    <button class="btn-restart" onclick="restartGame()">🔄 Начать заново</button>
+
+    <div class="rules">
+        <h3>Правила игры:</h3>
+        <p>• Нажмите на фишку, чтобы выбрать её</p>
+        <p>• Фишка может перепрыгнуть через соседнюю фишку на пустое поле</p>
+        <p>• Фишка, через которую перепрыгнули, убирается с доски</p>
+        <p>• Цель: оставить только одну фишку на доске</p>
+    </div>
+</div>
+
+<script>
+
+    const ROWS = 3;
+    const COLS = 4;
+    let board = [];
+    let selectedCell = null;
+    let moveCount = 0;
+    let startTime = null;
+    let timerInterval = null;
+    let gameOver = false;
+
+
+    function initGame() {
+        board = [];
+        for (let row = 0; row < ROWS; row++) {
+            board[row] = [];
+            for (let col = 0; col < COLS; col++) {
+
+                board[row][col] = !(row === 0 && col === 3);
+            }
+        }
+        selectedCell = null;
+        moveCount = 0;
+        gameOver = false;
+        startTime = Date.now();
+
+        if (timerInterval) {
+            clearInterval(timerInterval);
+        }
+        timerInterval = setInterval(updateTimer, 1000);
+
+        document.getElementById('moves').textContent = '0';
+        document.getElementById('message').classList.remove('show');
+
+        renderBoard();
+    }
+
+
+    function renderBoard() {
+        const boardElement = document.getElementById('board');
+        boardElement.innerHTML = '';
+
+        for (let row = 0; row < ROWS; row++) {
+            for (let col = 0; col < COLS; col++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.row = row;
+                cell.dataset.col = col;
+
+                if (board[row][col]) {
+                    cell.classList.add('has-peg');
+                    const peg = document.createElement('div');
+                    peg.className = 'peg';
+                    cell.appendChild(peg);
+                }
+
+                if (selectedCell && selectedCell.row === row && selectedCell.col === col) {
+                    cell.classList.add('selected');
+                }
+
+                cell.addEventListener('click', () => handleCellClick(row, col));
+                boardElement.appendChild(cell);
+            }
+        }
+
+
+        if (selectedCell) {
+            highlightValidMoves();
+        }
+    }
+
+
+    function handleCellClick(row, col) {
+        if (gameOver) return;
+
+
+        if (board[row][col] && !selectedCell) {
+            selectedCell = { row, col };
+            renderBoard();
+            return;
+        }
+
+
+        if (selectedCell && selectedCell.row === row && selectedCell.col === col) {
+            selectedCell = null;
+            renderBoard();
+            return;
+        }
+
+
+        if (board[row][col] && selectedCell) {
+            selectedCell = { row, col };
+            renderBoard();
+            return;
+        }
+
+
+        if (selectedCell && !board[row][col]) {
+            tryMove(selectedCell.row, selectedCell.col, row, col);
+        }
+    }
+
+
+    function tryMove(fromRow, fromCol, toRow, toCol) {
+
+        const move = isValidMove(fromRow, fromCol, toRow, toCol);
+
+        if (move) {
+
+            const middleCell = document.querySelector(
+                `[data-row="${move.middleRow}"][data-col="${move.middleCol}"]`
+            );
+            if (middleCell) {
+                middleCell.classList.add('removing');
+            }
+
+
+            setTimeout(() => {
+                board[fromRow][fromCol] = false;
+                board[move.middleRow][move.middleCol] = false;
+                board[toRow][toCol] = true;
+
+                selectedCell = null;
+                moveCount++;
+                document.getElementById('moves').textContent = moveCount;
+
+                renderBoard();
+                checkWinCondition();
+            }, 200);
+        }
+    }
+
+    function isValidMove(fromRow, fromCol, toRow, toCol) {
+        if (board[toRow][toCol]) return null;
+
+        if (fromCol === toCol && Math.abs(fromRow - toRow) === 2) {
+            const middleRow = (fromRow + toRow) / 2;
+            if (board[middleRow][fromCol]) {
+                return { middleRow, middleCol: fromCol };
+            }
+        }
+
+        if (fromRow === toRow && Math.abs(fromCol - toCol) === 2) {
+            const middleCol = (fromCol + toCol) / 2;
+            if (board[fromRow][middleCol]) {
+                return { middleRow: fromRow, middleCol };
+            }
+        }
+
+        return null;
+    }
+
+    function highlightValidMoves() {
+        if (!selectedCell) return;
+
+        const { row, col } = selectedCell;
+        const directions = [
+            { dr: -2, dc: 0 },
+            { dr: 2, dc: 0 },
+            { dr: 0, dc: -2 },
+            { dr: 0, dc: 2 }
+        ];
+
+        for (const { dr, dc } of directions) {
+            const newRow = row + dr;
+            const newCol = col + dc;
+
+            if (newRow >= 0 && newRow < ROWS && newCol >= 0 && newCol < COLS) {
+                if (isValidMove(row, col, newRow, newCol)) {
+                    const cell = document.querySelector(
+                        `[data-row="${newRow}"][data-col="${newCol}"]`
+                    );
+                    if (cell) {
+                        cell.classList.add('valid-move');
+                    }
+                }
+            }
+        }
+    }
+
+
+    function checkWinCondition() {
+        let pegCount = 0;
+        for (let row = 0; row < ROWS; row++) {
+            for (let col = 0; col < COLS; col++) {
+                if (board[row][col]) pegCount++;
+            }
+        }
+
+        if (pegCount === 1) {
+            gameOver = true;
+            clearInterval(timerInterval);
+            showMessage('🎉 Поздравляем! Вы выиграли!');
+        } else if (!hasValidMoves()) {
+            gameOver = true;
+            clearInterval(timerInterval);
+            showMessage(`😔 Игра окончена! Осталось фишек: ${pegCount}`);
+        }
+    }
+
+
+    function hasValidMoves() {
+        for (let row = 0; row < ROWS; row++) {
+            for (let col = 0; col < COLS; col++) {
+                if (board[row][col]) {
+                    const directions = [
+                        { dr: -2, dc: 0 },
+                        { dr: 2, dc: 0 },
+                        { dr: 0, dc: -2 },
+                        { dr: 0, dc: 2 }
+                    ];
+
+                    for (const { dr, dc } of directions) {
+                        const newRow = row + dr;
+                        const newCol = col + dc;
+
+                        if (newRow >= 0 && newRow < ROWS && newCol >= 0 && newCol < COLS) {
+                            if (isValidMove(row, col, newRow, newCol)) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+
+    function showMessage(text) {
+        const messageElement = document.getElementById('message');
+        messageElement.textContent = text;
+        messageElement.classList.add('show');
+    }
+
+
+    function updateTimer() {
+        if (!startTime) return;
+
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        const minutes = Math.floor(elapsed / 60);
+        const seconds = elapsed % 60;
+
+        document.getElementById('time').textContent =
+            `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    }
+
+
+    function restartGame() {
+        initGame();
+    }
+
+
+    window.addEventListener('load', initGame);
+</script>
+</body>
+</html>

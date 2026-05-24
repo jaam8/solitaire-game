@@ -226,10 +226,163 @@
         .cell.removing {
             animation: removePeg 0.4s ease-out;
         }
+
+        /* Auth bar */
+        .auth-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding: 10px 14px;
+            background: #f0f0ff;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+
+        .auth-bar .user-info { color: #667eea; font-weight: 600; }
+
+        .auth-links { display: flex; gap: 8px; align-items: center; }
+
+        .btn-auth {
+            padding: 6px 14px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.2s;
+            display: inline-block;
+        }
+
+        .btn-auth:hover { background: #5568d3; }
+
+        .btn-auth.outline {
+            background: transparent;
+            color: #667eea;
+            border: 1px solid #667eea;
+        }
+
+        .btn-auth.outline:hover { background: #f0f0ff; }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            width: 340px;
+            max-width: 90vw;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+            position: relative;
+        }
+
+        .modal h2 { text-align: center; color: #667eea; margin-bottom: 20px; font-size: 22px; }
+
+        .btn-close-modal {
+            position: absolute;
+            top: 10px; right: 14px;
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #adb5bd;
+            line-height: 1;
+        }
+
+        .btn-close-modal:hover { color: #495057; }
+
+        .modal-tabs {
+            display: flex;
+            background: #f0f0ff;
+            border-radius: 8px;
+            padding: 4px;
+            margin-bottom: 20px;
+        }
+
+        .modal-tab {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            color: #6c757d;
+            transition: all 0.2s;
+        }
+
+        .modal-tab.active {
+            background: white;
+            color: #667eea;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .modal-form { display: flex; flex-direction: column; gap: 12px; }
+
+        .modal-input {
+            padding: 12px 14px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .modal-input:focus { border-color: #667eea; }
+
+        .btn-submit {
+            padding: 12px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-submit:hover { background: #5568d3; }
+        .btn-submit:disabled { background: #b0baff; cursor: not-allowed; }
+
+        .auth-error {
+            color: #dc3545;
+            font-size: 13px;
+            text-align: center;
+            min-height: 18px;
+            margin-top: 4px;
+        }
+
+        .message.lose {
+            background: #f8d7da;
+            color: #721c24;
+        }
     </style>
 </head>
 <body>
 <div class="container">
+    <div class="auth-bar">
+        <span class="user-info" id="auth-user">Гость</span>
+        <div class="auth-links">
+            <a href="/leaderboard" class="btn-auth outline">🏆 Рейтинг</a>
+            <button class="btn-auth" id="btn-login-show" onclick="showAuthModal('login')">Войти</button>
+            <button class="btn-auth outline" id="btn-logout" style="display:none" onclick="logout()">Выйти</button>
+        </div>
+    </div>
+
     <h1>🎯Солитер</h1>
 
     <div class="info-panel">
@@ -284,7 +437,7 @@
         timerInterval = setInterval(updateTimer, 1000);
 
         document.getElementById('moves').textContent = '0';
-        document.getElementById('message').classList.remove('show');
+        document.getElementById('message').classList.remove('show', 'lose');
 
         renderBoard();
     }
@@ -445,10 +598,13 @@
             gameOver = true;
             clearInterval(timerInterval);
             showMessage('🎉 Поздравляем! Вы выиграли!');
+            saveGameResult(true, moveCount, Math.floor((Date.now() - startTime) / 1000));
         } else if (!hasValidMoves()) {
             gameOver = true;
             clearInterval(timerInterval);
+            document.getElementById('message').classList.add('lose');
             showMessage(`😔 Игра окончена! Осталось фишек: ${pegCount}`);
+            saveGameResult(false, moveCount, Math.floor((Date.now() - startTime) / 1000));
         }
     }
 
@@ -505,7 +661,135 @@
     }
 
 
-    window.addEventListener('load', initGame);
+    window.addEventListener('load', () => { loadAuthState(); initGame(); });
+
+    let currentUser = null;
+
+    function loadAuthState() {
+        const token = localStorage.getItem('solitaire_token');
+        const username = localStorage.getItem('solitaire_username');
+        if (token && username) currentUser = { token, username };
+        updateAuthUI();
+    }
+
+    function updateAuthUI() {
+        const userEl = document.getElementById('auth-user');
+        const btnLogin = document.getElementById('btn-login-show');
+        const btnLogout = document.getElementById('btn-logout');
+        if (currentUser) {
+            userEl.textContent = '👤 ' + currentUser.username;
+            btnLogin.style.display = 'none';
+            btnLogout.style.display = '';
+        } else {
+            userEl.textContent = 'Гость';
+            btnLogin.style.display = '';
+            btnLogout.style.display = 'none';
+        }
+    }
+
+    function showAuthModal(tab) {
+        switchTab(tab || 'login');
+        document.getElementById('auth-error').textContent = '';
+        document.getElementById('auth-modal').style.display = 'flex';
+    }
+
+    function closeAuthModal() {
+        document.getElementById('auth-modal').style.display = 'none';
+    }
+
+    function switchTab(tab) {
+        document.getElementById('form-login').style.display    = tab === 'login'    ? '' : 'none';
+        document.getElementById('form-register').style.display = tab === 'register' ? '' : 'none';
+        document.getElementById('tab-login').className    = 'modal-tab' + (tab === 'login'    ? ' active' : '');
+        document.getElementById('tab-register').className = 'modal-tab' + (tab === 'register' ? ' active' : '');
+        document.getElementById('auth-error').textContent = '';
+    }
+
+    async function doLogin() {
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value;
+        const errorEl  = document.getElementById('auth-error');
+        if (!username || !password) { errorEl.textContent = 'Заполните все поля'; return; }
+        try {
+            const res  = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            if (!res.ok) { errorEl.textContent = data.error || 'Ошибка входа'; return; }
+            localStorage.setItem('solitaire_token',    data.token);
+            localStorage.setItem('solitaire_username', data.username);
+            currentUser = { token: data.token, username: data.username };
+            updateAuthUI();
+            closeAuthModal();
+        } catch { errorEl.textContent = 'Ошибка соединения'; }
+    }
+
+    async function doRegister() {
+        const username = document.getElementById('reg-username').value.trim();
+        const password = document.getElementById('reg-password').value;
+        const errorEl  = document.getElementById('auth-error');
+        if (!username || !password) { errorEl.textContent = 'Заполните все поля'; return; }
+        try {
+            const res  = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            if (!res.ok) { errorEl.textContent = data.error || 'Ошибка регистрации'; return; }
+            localStorage.setItem('solitaire_token',    data.token);
+            localStorage.setItem('solitaire_username', data.username);
+            currentUser = { token: data.token, username: data.username };
+            updateAuthUI();
+            closeAuthModal();
+        } catch { errorEl.textContent = 'Ошибка соединения'; }
+    }
+
+    function logout() {
+        localStorage.removeItem('solitaire_token');
+        localStorage.removeItem('solitaire_username');
+        currentUser = null;
+        updateAuthUI();
+    }
+
+    async function saveGameResult(isSuccess, movesCount, durationSeconds) {
+        if (!currentUser) return;
+        try {
+            await fetch('/api/games/result', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + currentUser.token
+                },
+                body: JSON.stringify({ is_success: isSuccess, moves_count: movesCount, duration_seconds: durationSeconds })
+            });
+        } catch { }
+    }
 </script>
+<div id="auth-modal" class="modal-overlay" style="display:none" onclick="if(event.target===this)closeAuthModal()">
+    <div class="modal">
+        <button class="btn-close-modal" onclick="closeAuthModal()">×</button>
+        <h2>🎯 Солитер</h2>
+        <div class="modal-tabs">
+            <button class="modal-tab active" id="tab-login"    onclick="switchTab('login')">Войти</button>
+            <button class="modal-tab"        id="tab-register" onclick="switchTab('register')">Регистрация</button>
+        </div>
+        <div id="form-login" class="modal-form">
+            <input class="modal-input" type="text"     id="login-username" placeholder="Логин"  autocomplete="username">
+            <input class="modal-input" type="password" id="login-password" placeholder="Пароль" autocomplete="current-password"
+                   onkeydown="if(event.key==='Enter')doLogin()">
+            <button class="btn-submit" onclick="doLogin()">Войти</button>
+        </div>
+        <div id="form-register" class="modal-form" style="display:none">
+            <input class="modal-input" type="text"     id="reg-username" placeholder="Логин (мин. 3 символа)"  autocomplete="username">
+            <input class="modal-input" type="password" id="reg-password" placeholder="Пароль (мин. 6 символов)" autocomplete="new-password"
+                   onkeydown="if(event.key==='Enter')doRegister()">
+            <button class="btn-submit" onclick="doRegister()">Зарегистрироваться</button>
+        </div>
+        <p class="auth-error" id="auth-error"></p>
+    </div>
+</div>
 </body>
 </html>

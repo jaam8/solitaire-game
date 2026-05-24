@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Рейтинг — Солитер</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 700px;
+            margin: 20px auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        h1 {
+            color: #667eea;
+            font-size: 26px;
+        }
+
+        .btn-back {
+            padding: 8px 18px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.2s;
+        }
+
+        .btn-back:hover { background: #5568d3; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 15px;
+        }
+
+        thead tr {
+            background: #667eea;
+            color: white;
+        }
+
+        th {
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        th:first-child { border-radius: 8px 0 0 8px; }
+        th:last-child  { border-radius: 0 8px 8px 0; }
+
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e9ecef;
+            color: #495057;
+        }
+
+        tr:last-child td { border-bottom: none; }
+        tbody tr:hover   { background: #f8f9ff; }
+
+        .rank { font-weight: bold; color: #667eea; text-align: center; }
+
+        .empty, .loading {
+            text-align: center;
+            padding: 40px;
+            color: #adb5bd;
+            font-size: 16px;
+            line-height: 1.8;
+        }
+
+        .loading { color: #667eea; }
+
+        @media (max-width: 480px) {
+            .container { padding: 20px; }
+            h1 { font-size: 20px; }
+            th, td { padding: 8px 10px; font-size: 13px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🏆 Рейтинг игроков</h1>
+        <a href="/" class="btn-back">← Играть</a>
+    </div>
+    <div id="content"><div class="loading">Загрузка...</div></div>
+</div>
+
+<script>
+    const MEDALS = ['🥇', '🥈', '🥉'];
+
+    function formatTime(sec) {
+        const m = Math.floor(sec / 60).toString().padStart(2, '0');
+        const s = (sec % 60).toString().padStart(2, '0');
+        return `${m}:${s}`;
+    }
+
+    function formatDate(dateStr) {
+        return new Date(dateStr).toLocaleDateString('ru-RU', {
+            day: '2-digit', month: '2-digit', year: 'numeric'
+        });
+    }
+
+    function esc(str) {
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    async function loadLeaderboard() {
+        const content = document.getElementById('content');
+        try {
+            const res = await fetch('/api/leaderboard');
+            if (!res.ok) throw new Error();
+            const rows = await res.json();
+
+            if (!rows.length) {
+                content.innerHTML = '<div class="empty">Пока нет успешных партий.<br>Станьте первым! 🎯</div>';
+                return;
+            }
+
+            const tbody = rows.map((row, i) => {
+                const rank = i < 3 ? MEDALS[i] : `<span class="rank">${i + 1}</span>`;
+                return `<tr>
+                    <td style="text-align:center;font-size:${i < 3 ? 20 : 15}px">${rank}</td>
+                    <td><strong>${esc(row.username)}</strong></td>
+                    <td>⏱️ ${formatTime(row.duration_seconds)}</td>
+                    <td>${row.moves_count}</td>
+                    <td>${formatDate(row.played_at)}</td>
+                </tr>`;
+            }).join('');
+
+            content.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="text-align:center">Место</th>
+                            <th>Игрок</th>
+                            <th>Лучшее время</th>
+                            <th>Ходов</th>
+                            <th>Дата</th>
+                        </tr>
+                    </thead>
+                    <tbody>${tbody}</tbody>
+                </table>`;
+        } catch {
+            content.innerHTML = '<div class="empty">Не удалось загрузить данные.</div>';
+        }
+    }
+
+    loadLeaderboard();
+</script>
+</body>
+</html>
